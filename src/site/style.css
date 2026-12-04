@@ -1,0 +1,21 @@
+:root{--p:#0f3d2e;--g:#0e7343;--a:#92400e;--r:#b91c1c;--bg:#f6f8f7;--t:#1b2433;--m:#4b5565;--l:#d8dee8}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);background:var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding:0 1rem}
+a{color:#0b4a9e}a:hover{color:var(--p)}
+h1{font-size:1.55rem;line-height:1.25;color:var(--p);margin:1.25rem 0 .5rem}h2{font-size:1.2rem;color:var(--p);margin:1.75rem 0 .5rem}
+.top{background:var(--p)}.bar{display:flex;flex-wrap:wrap;gap:.25rem 1rem;justify-content:space-between;align-items:center;min-height:56px;padding:.4rem 1rem}
+.brand{color:#fff;font-weight:700;text-decoration:none;font-size:1.1rem}.top nav{display:flex;flex-wrap:wrap;gap:.25rem 1rem}.top nav a{color:#fff}
+.btn{display:inline-block;background:var(--g);color:#fff;font-weight:700;padding:.65rem 1.1rem;border-radius:8px;text-decoration:none}.btn:hover{color:#fff;filter:brightness(1.1)}
+.lead{color:var(--m);font-size:1.05rem}.small{font-size:.85rem;color:var(--m)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin:1rem 0}.stats div{background:#fff;border:1px solid var(--l);border-radius:10px;padding:.7rem .9rem}.stats span{display:block;font-size:.85rem;color:var(--m)}.stats strong{display:block;font-size:1.5rem}
+.g{color:var(--g)}.r{color:var(--r)}
+.chart{width:100%;height:auto;background:#fff;border:1px solid var(--l);border-radius:10px}
+.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin:0 .2rem 0 .5rem;background:#138a52}.dot.a{background:#b45309}.dot.r{background:#b91c1c}
+.t{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--l)}.t th,.t td{padding:.4rem .7rem;border-bottom:1px solid var(--l);text-align:left}.t th{background:#eef2ef}.t tr.min td{background:#e3f4ea;font-weight:700}.t tr.max td{background:#fbe4e4;font-weight:700}
+.best li{margin:.25rem 0}
+.chips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}.chips a{display:inline-block;background:#fff;border:1px solid var(--l);border-radius:999px;padding:.3rem .9rem;text-decoration:none}
+.aviso{background:#fff7e6;border-left:4px solid var(--a);padding:.6rem .9rem;font-size:.9rem}
+.amz{background:#fff;border:1px solid var(--l);border-radius:10px;padding:0 1rem 1rem;margin:1.5rem 0}
+.foot{margin-top:2.5rem;background:#e9efec;font-size:.85rem;color:#33404d;padding:1rem 0}.foot a{color:#0b4a9e}
+@media(max-width:480px){h1{font-size:1.35rem}.t th,.t td{padding:.35rem .5rem}}
