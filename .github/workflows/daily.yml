@@ -1,9 +1,16 @@
 name: daily
 on:
   schedule:
-    - cron: '37 19,20 * * *' # ~20:37 Madrid: publica mañana (invierno y verano)
-    - cron: '7 22,23 * * *'  # ~00:07 Madrid: regenera "hoy"
+    # OMIE publica el mercado diario de D+1 hacia las 13-14 h (Madrid). Los crons son UTC; cada uno va duplicado por el horario de invierno/verano.
+    - cron: '37 12,13 * * *' # 13:37-15:37 Madrid: publica "mañana" y lo envía a Telegram (post.mjs es idempotente)
+    - cron: '37 15 * * *'    # 16:37-17:37 Madrid: reintento si OMIE se retrasó
+    - cron: '7 22,23 * * *'  # uno de los dos cae a las 00:07 Madrid: regenera "hoy" (el otro, a las 23:07, es inofensivo)
   workflow_dispatch:
+    inputs:
+      skip_post:
+        description: 'No publicar en Telegram (p. ej. al desplegar cambios)'
+        type: boolean
+        default: false
 concurrency:
   group: daily
 permissions:
@@ -14,21 +21,30 @@ jobs:
     timeout-minutes: 30
     env:
       SITE_URL: ${{ secrets.SITE_URL }}
-      AMAZON_TAG: ${{ secrets.AMAZON_TAG }}
+      # Monetización apagada salvo que la variable de Actions MONETIZAR sea "true" (y entonces hacen falta OWNER_*).
+      AMAZON_TAG: ${{ vars.MONETIZAR == 'true' && secrets.AMAZON_TAG || '' }}
+      ADSENSE_CLIENT: ${{ vars.MONETIZAR == 'true' && vars.ADSENSE_CLIENT || '' }}
+      ADSENSE_SLOT: ${{ vars.ADSENSE_SLOT }}
+      OWNER_NAME: ${{ vars.OWNER_NAME }}
+      OWNER_NIF: ${{ vars.OWNER_NIF }}
+      OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
+      GSC_VERIFICATION: ${{ vars.GSC_VERIFICATION }}
       INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL }}
       TELEGRAM_CHANNEL_URL: ${{ secrets.TELEGRAM_CHANNEL_URL }}
+      SKIP_POST: ${{ inputs.skip_post && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm test
       - run: npm run fetch
       - run: npm run build
-      - run: npx -y wrangler@latest pages deploy dist --project-name horasbaratas --branch main
+      - run: npx -y wrangler@4.171.0 pages deploy dist --project-name horasbaratas --branch main
       - run: npm run post
       - run: npm run indexnow
         continue-on-error: true
@@ -39,7 +55,10 @@ jobs:
           git config user.email "179116771+GuillermoPes@users.noreply.github.com"
           git add data
           if git diff --cached --quiet; then echo "sin cambios"; else
-            git commit -m "data: actualizacion diaria" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
-            git pull --rebase -q || true
-            git push
+            git commit -m "data: actualizacion diaria" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+            for i in 1 2 3; do
+              git pull --rebase -q && git push && exit 0
+              echo "push falló (intento $i)"; sleep $((i * 5))
+            done
+            exit 1
           fi

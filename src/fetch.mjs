@@ -1,34 +1,41 @@
-// REData (sin token) -> data/YYYY-MM-DD.json. Primera ejecución: backfill de 400 días en tramos de 28 días (límite API: 744 h).
-import { parseRee, guardarDia, fechas, hoyMadrid, addDias } from './luz.mjs';
+// OMIE marginalpdbc -> data/AAAA-MM-DD.json. Uso: node src/fetch.mjs [desde AAAA-MM-DD]. Sin argumento: últimos 3 días + mañana.
+import { parseOmie, guardarDia, fechas, hoyMadrid, addDias, OMIE_URL } from './luz.mjs';
 
-const API = 'https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real';
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
-const BACKFILL = 400;
-
-export async function pedir(ini, fin) {
-  for (let i = 0; i < 3; i++) {
-    const r = await fetch(`${API}?start_date=${ini}T00:00&end_date=${fin}T23:59&time_trunc=hour`, { headers: { accept: 'application/json' } });
-    if (r.ok) return parseRee(await r.json());
-    if (r.status === 400 || i === 2) return null; // 400 = sin datos aún (p. ej. mañana antes de las 20:15)
-    await dormir(5000 * (i + 1));
+// Prueba las versiones .1 a .4 (404 = no existe) y devuelve { txt, url } o null; red/5xx: 3 reintentos con timeout de 20 s.
+export async function descargar(f, { f: fetcher = fetch, espera = 2000, pausa = 1000 } = {}) {
+  for (let v = 1; v <= 4; v++) {
+    const url = OMIE_URL(f, v);
+    let err;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetcher(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'horas-baratas (datos abiertos OMIE)' } });
+        if (r.status === 404) { err = null; break; }
+        if (r.ok) { const txt = await r.text(); if (/^MARGINALPDBC/.test(txt)) return { txt, url }; err = new Error('respuesta no es marginalpdbc'); } else err = new Error(`HTTP ${r.status}`);
+      } catch (e) { err = e; }
+      await dormir(espera * (i + 1));
+    }
+    if (err) throw new Error(`fetch ${f}: ${err.message}`);
+    await dormir(pausa); // como mucho 1 petición/s
   }
+  return null;
 }
 
-export async function main() {
+export async function main(desde = process.argv[2]) {
   const hoy = hoyMadrid(), manana = addDias(hoy, 1), tenidas = new Set(fechas());
-  const primera = tenidas.size ? addDias(hoy, -3) : addDias(hoy, -BACKFILL);
-  // ponytail: tras la primera ejecución solo se piden los últimos 3 días; un hueco antiguo no se rellena solo (borra data/ para repetir el backfill).
-  let guardados = 0;
-  for (let ini = primera; ini <= manana; ini = addDias(ini, 28)) {
-    const fin = addDias(ini, 27) > manana ? manana : addDias(ini, 27);
-    const dias = await pedir(ini, fin);
-    if (!dias) { console.log(`fetch: sin datos ${ini}..${fin}`); continue; }
-    for (const [f, p] of Object.entries(dias)) if (p.length >= 23 && p.length <= 25 && f >= ini && f <= fin) { guardarDia(f, p); guardados++; }
-    console.log(`fetch: ${ini}..${fin} ok`);
-    await dormir(1500);
+  let guardados = 0, fallos = 0;
+  for (let f = desde || addDias(hoy, -3); f <= manana; f = addDias(f, 1)) {
+    if (tenidas.has(f) && f < addDias(hoy, -1)) continue; // ponytail: los días ya cerrados no se vuelven a pedir
+    try {
+      const r = await descargar(f);
+      if (r) { guardarDia(f, parseOmie(r.txt, f), r.url); guardados++; } else console.log(`fetch: ${f} aún no publicado`);
+    } catch (e) { fallos++; console.error(`fetch: ${e.message}`); }
+    await dormir(1000); // como mucho 1 petición/s
   }
-  console.log(`fetch: ${guardados} días guardados; mañana ${fechas().includes(manana) ? 'disponible' : 'aún no publicado'}`);
-  if (!fechas().includes(hoy)) { console.error('fetch: no hay datos de hoy'); process.exit(1); }
+  const f2 = fechas();
+  console.log(`fetch: ${guardados} guardados, ${fallos} fallos; hoy ${f2.includes(hoy) ? 'ok' : 'FALTA'}, mañana ${f2.includes(manana) ? 'disponible' : 'aún no publicado'}`);
+  if (!f2.includes(hoy)) process.exit(1);
+  if (fallos && desde) process.exit(1);
 }
 
 if (process.argv[1]?.endsWith('fetch.mjs')) await main();
